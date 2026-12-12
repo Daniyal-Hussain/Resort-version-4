@@ -1,0 +1,34 @@
+# Dependencies & build output
+node_modules/
+build/
+dist/
+dev-dist/
+coverage/
+server.js
+
+# Package manager lockfiles we do not use
+bun.lock
+bun.lockb
+
+# Local environment & auto-generated secrets
+.env*
+!.env.example
+.oasis-jwt-secret
+
+# Runtime databases, uploads & automated backups
+oasis.sqlite*
+backend/backups/
+backend/uploads/
+backups/
+uploads/
+
+# Logs & test artifacts
+*.log
+playwright-report/
+test-results/
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
