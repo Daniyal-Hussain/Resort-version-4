@@ -98,6 +98,11 @@ export function BookPage() {
   async function handleConfirm(e: React.FormEvent) {
     e.preventDefault();
     if (!selected) return;
+    const phoneDigits = guest.phone.replace(/\D/g, '');
+    if (phoneDigits.length < 10) {
+      setError('Please enter a valid 10+ digit mobile or WhatsApp number (e.g. 0344-5537788).');
+      return;
+    }
     setSubmitting(true);
     setError('');
     pushDataLayerEvent('begin_checkout', {
@@ -107,6 +112,10 @@ export function BookPage() {
       nights: nightCount,
       rooms: stay.rooms,
     });
+    const baseNotes = guest.specialRequests.trim();
+    const paymentNote =
+      paymentMode === 'transfer' ? 'Preferred settlement: Easypaisa / Bank Transfer' : 'Preferred settlement: Pay at Resort Desk';
+    const combinedRequests = baseNotes ? `${baseNotes}\n${paymentNote}` : paymentNote;
     try {
       const booking = await api<any>('/public/reservations', {
         method: 'POST',
@@ -117,7 +126,7 @@ export function BookPage() {
           lastName: guest.lastName.trim(),
           phone: guest.phone.trim(),
           email: guest.email.trim(),
-          specialRequests: guest.specialRequests.trim(),
+          specialRequests: combinedRequests,
         },
       });
       const payload = { ...booking, phone: guest.phone.trim() };
@@ -335,38 +344,46 @@ export function BookPage() {
                   <form onSubmit={handleConfirm} className="space-y-5">
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label>First Name</Label>
+                        <Label htmlFor="book-first-name">First Name</Label>
                         <Input
+                          id="book-first-name"
                           required
+                          autoComplete="given-name"
                           value={guest.firstName}
                           onChange={(e) => setGuest((p) => ({ ...p, firstName: e.target.value }))}
                           placeholder="Zainab"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label>Last Name</Label>
+                        <Label htmlFor="book-last-name">Last Name</Label>
                         <Input
+                          id="book-last-name"
                           required
+                          autoComplete="family-name"
                           value={guest.lastName}
                           onChange={(e) => setGuest((p) => ({ ...p, lastName: e.target.value }))}
                           placeholder="Mansoor"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label>Mobile Phone</Label>
+                        <Label htmlFor="book-phone">Mobile Phone / WhatsApp</Label>
                         <Input
+                          id="book-phone"
                           required
                           type="tel"
+                          autoComplete="tel"
                           placeholder="03XX-XXXXXXX"
                           value={guest.phone}
                           onChange={(e) => setGuest((p) => ({ ...p, phone: e.target.value }))}
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label>Email Address</Label>
+                        <Label htmlFor="book-email">Email Address</Label>
                         <Input
+                          id="book-email"
                           required
                           type="email"
+                          autoComplete="email"
                           placeholder="guest@example.com"
                           value={guest.email}
                           onChange={(e) => setGuest((p) => ({ ...p, email: e.target.value }))}
@@ -480,7 +497,12 @@ export function BookPage() {
                   <p className="font-mono text-3xl font-semibold tabular-nums">
                     {selected?.quote ? pkr(selected.quote.total) : '—'}
                   </p>
-                  <p className="mt-1 text-xs opacity-70">Breakfast included · Free cancellation up to 48h</p>
+                  <p className="mt-1 text-xs opacity-75">Breakfast included · Free cancellation up to 48h</p>
+                  {nightCount >= 3 && (
+                    <p className="mt-2 rounded-md border border-amber-300/35 bg-amber-300/15 px-2.5 py-1.5 text-[11px] font-medium text-amber-200">
+                      Complimentary Skardu Airport car transfer included (3+ nights)
+                    </p>
+                  )}
                 </div>
               </CardContent>
             </Card>

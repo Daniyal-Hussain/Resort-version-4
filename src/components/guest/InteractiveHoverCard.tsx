@@ -73,6 +73,30 @@ export function ShowcaseHoverCard({
         className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
       />
 
+      {/* Mobile touchscreen resting caption so title and rate remain scannable without hover */}
+      {!pinnedOpen && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-4 pb-3 pt-10 text-white md:hidden">
+          <div className="min-w-0">
+            {kicker && (
+              <p className="truncate text-[10px] font-medium uppercase tracking-[0.16em] text-amber-300">
+                {kicker}
+              </p>
+            )}
+            <p className="font-display truncate text-lg font-semibold leading-tight text-white">
+              {title}
+            </p>
+          </div>
+          <div className="shrink-0 text-right">
+            {price && (
+              <p className="font-mono text-xs font-semibold tabular-nums text-amber-300">
+                {price}
+              </p>
+            )}
+            <p className="text-[10px] text-white/75">Tap for details</p>
+          </div>
+        </div>
+      )}
+
       {/* Hidden-until-hover dark glass overlay containing all card details */}
       <div
         className={cn(
@@ -199,6 +223,11 @@ export function InfoHoverCard({
         <h3 className="font-display text-xl sm:text-2xl font-semibold text-foreground">
           {title}
         </h3>
+        {!pinnedOpen && (
+          <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground md:hidden">
+            Tap to view
+          </span>
+        )}
       </div>
 
       {/* Hover / Focus revealed detail surface */}

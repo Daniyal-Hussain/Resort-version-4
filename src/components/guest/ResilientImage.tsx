@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Mountain } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 
@@ -6,8 +6,12 @@ interface ResilientImageProps extends React.ImgHTMLAttributes<HTMLImageElement> 
   fallbackTitle?: string;
 }
 
-export function ResilientImage({ src, alt, className, fallbackTitle, ...props }: ResilientImageProps) {
+export function ResilientImage({ src, alt, className, fallbackTitle, loading, decoding, ...props }: ResilientImageProps) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (!src || failed) {
     return (
@@ -29,6 +33,8 @@ export function ResilientImage({ src, alt, className, fallbackTitle, ...props }:
     <img
       src={src}
       alt={alt || ''}
+      loading={loading || 'lazy'}
+      decoding={decoding || 'async'}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}

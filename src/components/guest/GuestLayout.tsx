@@ -118,6 +118,12 @@ export function GuestLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative z-10 flex min-h-screen flex-col text-foreground" dir={lang === 'ur' ? 'rtl' : 'ltr'}>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       {/* Single-row responsive Top Bar with slim Skardu Weather strip & full portal navigation */}
       <header className="sticky top-0 z-40 border-b border-border bg-card/90 backdrop-blur-md">
         <div className="border-b border-border/60 bg-secondary/35 dark:bg-black/25">
@@ -326,9 +332,9 @@ export function GuestLayout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="flex-1 pb-20 md:pb-12">{children}</main>
+      <main id="main-content" className="flex-1 pb-20 md:pb-12">{children}</main>
 
-      <footer className="border-t border-border bg-primary text-primary-foreground">
+      <footer className="border-t border-border bg-primary pb-16 text-primary-foreground md:pb-0">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-4 lg:px-8">
           <div className="space-y-3">
             <Link to="/" className="inline-block transition-opacity hover:opacity-85" aria-label="Oasis Resort Skardu">

@@ -19,6 +19,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
 import { Textarea } from '@/src/components/ui/textarea';
 import { useOnlineStatus } from '@/src/hooks/useOnlineStatus';
 import { api, media, pkr } from '@/src/lib/api';
+import { pushDataLayerEvent } from '@/src/lib/seo';
 import {
   OFFLINE_KEYS,
   clearGuestOfflineSnapshots,
@@ -28,6 +29,19 @@ import {
   removeOfflineSnapshot,
   saveOfflineSnapshot,
 } from '@/src/lib/offlineCache';
+
+const CART_STORAGE_KEY = 'oasis_dining_cart_v1';
+
+function loadSavedCart(): CartLine[] {
+  try {
+    const raw = localStorage.getItem(CART_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 const KITCHEN_STEPS = [
   ['new', 'Received'],
@@ -89,7 +103,7 @@ export function OrderPage() {
   const [usingCachedFallback, setUsingCachedFallback] = useState(false);
   const [activeCategory, setActiveCategory] = useState('All');
   const [activeItem, setActiveItem] = useState<any | null>(null);
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const [cart, setCart] = useState<CartLine[]>(() => loadSavedCart());
   const [orderType, setOrderType] = useState('room_service');
   const [roomNo, setRoomNo] = useState('');
   const [tableNo, setTableNo] = useState('');
@@ -229,9 +243,27 @@ export function OrderPage() {
     return () => window.clearInterval(timer);
   }, [session, loadOrders]);
 
+  useEffect(() => {
+    try {
+      if (cart.length) {
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+      } else {
+        localStorage.removeItem(CART_STORAGE_KEY);
+      }
+    } catch {
+      /* ignore storage quota errors */
+    }
+  }, [cart]);
+
   async function signOut() {
     await api('/public/guest/logout', { method: 'POST' }).catch(() => {});
     clearGuestOfflineSnapshots();
+    try {
+      localStorage.removeItem(CART_STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+    setCart([]);
     setSession(null);
     setOrders([]);
     setRoomNo('');
@@ -252,6 +284,11 @@ export function OrderPage() {
         return prev.map((p) => (p.key === key ? { ...p, quantity: p.quantity + line.quantity } : p));
       }
       return [...prev, { ...line, key }];
+    });
+    pushDataLayerEvent('add_to_cart', {
+      currency: 'PKR',
+      value: ((line.variation ? line.variation.price : line.price) + line.addOns.reduce((s, a) => s + a.price, 0)) * line.quantity,
+      items: [{ item_id: String(line.menuItemId), item_name: line.name, quantity: line.quantity }],
     });
     toast.success(`Added ${line.name}`);
   }
@@ -297,9 +334,21 @@ export function OrderPage() {
         },
       });
       setCart([]);
+      try {
+        localStorage.removeItem(CART_STORAGE_KEY);
+      } catch {
+        /* ignore */
+      }
       setNotes('');
       setTableNo('');
       setCartOpen(false);
+      pushDataLayerEvent('food_order_placed', {
+        order_number: created.orderNumber,
+        order_type: orderType,
+        payment_mode: paymentMode,
+        currency: 'PKR',
+        value: Number(created.total || grandTotal || 0),
+      });
       await loadOrders();
       toast.success(`Order ${created.orderNumber} sent to kitchen`);
       if (paymentMode === 'pay_now') setPayingOrder(created);
@@ -572,7 +621,14 @@ export function OrderPage() {
                 </Tabs>
 
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {visibleItems.map((item: any) => {
+                  {visibleItems.length === 0 ? (
+                    <div className="col-span-full rounded-xl border border-border bg-card p-8 text-center">
+                      <p className="text-sm text-muted-foreground">No dishes listed in this category right now.</p>
+                      <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setActiveCategory('All')}>
+                        Show All Dishes
+                      </Button>
+                    </div>
+                  ) : visibleItems.map((item: any) => {
                     const hasVars = item.variations?.length > 0;
                     const priceLabel = hasVars
                       ? `from ${pkr(Math.min(...item.variations.map((v: any) => v.price)))}`
@@ -736,7 +792,14 @@ export function OrderPage() {
                 </Tabs>
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  {visibleItems.map((item: any) => {
+                  {visibleItems.length === 0 ? (
+                    <div className="col-span-full rounded-xl border border-border bg-card p-8 text-center">
+                      <p className="text-sm text-muted-foreground">No dishes listed in this category right now.</p>
+                      <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setActiveCategory('All')}>
+                        Show All Dishes
+                      </Button>
+                    </div>
+                  ) : visibleItems.map((item: any) => {
                     const hasVars = item.variations?.length > 0;
                     const priceLabel = hasVars
                       ? `from ${pkr(Math.min(...item.variations.map((v: any) => v.price)))}`

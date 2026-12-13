@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, BedDouble, Compass, Search, UtensilsCrossed, X } from 'lucide-react';
+import { ArrowRight, BedDouble, BookOpen, Compass, Search, UtensilsCrossed, X } from 'lucide-react';
 import { api, media, pkr } from '@/src/lib/api';
 import { experiences, photos, presentStay, restaurants } from '@/src/data/resortContent';
 import { cn } from '@/src/lib/utils';
 
-export type SearchCategory = 'all' | 'rooms' | 'activities' | 'dining';
+export type SearchCategory = 'all' | 'rooms' | 'activities' | 'dining' | 'guides';
 
 export interface SearchEntry {
   id: string;
@@ -66,7 +66,58 @@ const FALLBACK_ACTIVITIES: SearchEntry[] = [
   },
 ];
 
-const QUICK_TERMS = ['Deluxe Hut', 'Trout', 'Jeep', 'Bonfire', 'Breakfast', 'Executive'];
+const FALLBACK_GUIDES: SearchEntry[] = [
+  {
+    id: 'guide-faq',
+    category: 'guides',
+    title: 'Guest FAQ & Winter Heating',
+    subtitle: 'Check-in times, hut heaters, Wi-Fi, airport pickup & cancellation rules.',
+    keywords: 'faq questions winter heater heating cancellation check-in wifi power backup',
+    to: '/faq',
+  },
+  {
+    id: 'guide-directions',
+    category: 'guides',
+    title: 'Directions & Skardu Airport Pickup',
+    subtitle: '12-minute drive from Skardu Airport (KDU) along Katpana Road.',
+    keywords: 'directions map location airport kdu pickup route skardu katpana road',
+    to: '/directions',
+  },
+  {
+    id: 'guide-winter-offer',
+    category: 'guides',
+    title: 'Winter Heated Stay Offer',
+    subtitle: 'Insulated huts with twin indoor heaters & hot water from Nov to Mar.',
+    keywords: 'winter offer snow cold heater discount seasonal',
+    to: '/offers/winter-stay',
+  },
+  {
+    id: 'guide-3-nights',
+    category: 'guides',
+    title: '3+ Nights Complimentary Airport Car',
+    subtitle: 'Free Skardu Airport pick-and-drop & evening dune chai included.',
+    keywords: 'three nights offer free airport car transfer pickup complimentary',
+    to: '/offers/three-nights',
+  },
+  {
+    id: 'guide-katpana',
+    category: 'guides',
+    title: 'Katpana Cold Desert Travel Guide',
+    subtitle: 'Best golden-hour dunes, weather tips & places near Oasis Resort.',
+    keywords: 'katpana cold desert dunes karakoram travel guide shangrila shigar',
+    to: '/around/katpana',
+  },
+  {
+    id: 'guide-about',
+    category: 'guides',
+    title: 'About Oasis Resort Skardu',
+    subtitle: 'Our dune-side resort story, family hospitality & check-in desk.',
+    keywords: 'about oasis resort story hospitality skardu contact',
+    to: '/about',
+  },
+];
+
+const QUICK_TERMS = ['Deluxe Hut', 'Trout', 'Jeep', 'Airport', 'Heater', 'Breakfast'];
 
 let cachedEntries: SearchEntry[] | null = null;
 let inflightFetch: Promise<SearchEntry[]> | null = null;
@@ -170,6 +221,8 @@ async function loadSearchCatalog(): Promise<SearchEntry[]> {
         });
       }
 
+      FALLBACK_GUIDES.forEach((guide) => list.push(guide));
+
       cachedEntries = list;
       return list;
     })
@@ -182,6 +235,7 @@ async function loadSearchCatalog(): Promise<SearchEntry[]> {
 
 const STATIC_SEED: SearchEntry[] = [
   ...FALLBACK_ACTIVITIES,
+  ...FALLBACK_GUIDES,
   ...restaurants.map((r) => ({
     id: `seed-dining-${r.slug}`,
     category: 'dining' as const,
@@ -196,6 +250,7 @@ const STATIC_SEED: SearchEntry[] = [
 function CategoryIcon({ category }: { category: Exclude<SearchCategory, 'all'> }) {
   if (category === 'rooms') return <BedDouble className="h-4 w-4 text-accent" />;
   if (category === 'activities') return <Compass className="h-4 w-4 text-accent" />;
+  if (category === 'guides') return <BookOpen className="h-4 w-4 text-accent" />;
   return <UtensilsCrossed className="h-4 w-4 text-accent" />;
 }
 
@@ -284,6 +339,7 @@ export function GlobalSearch({
       rooms: matched.filter((i) => i.category === 'rooms').length,
       activities: matched.filter((i) => i.category === 'activities').length,
       dining: matched.filter((i) => i.category === 'dining').length,
+      guides: matched.filter((i) => i.category === 'guides').length,
     };
   }, [entries, query]);
 
@@ -376,13 +432,14 @@ export function GlobalSearch({
           )}
         >
           {/* Category Filter Tabs */}
-          <div className="flex items-center gap-1 border-b border-border bg-secondary/40 p-1.5">
+          <div className="flex flex-wrap items-center gap-1 border-b border-border bg-secondary/40 p-1.5">
             {(
               [
                 ['all', `All (${counts.all})`],
                 ['rooms', `Rooms (${counts.rooms})`],
                 ['activities', `Activities (${counts.activities})`],
                 ['dining', `Dining (${counts.dining})`],
+                ['guides', `Guides (${counts.guides})`],
               ] as Array<[SearchCategory, string]>
             ).map(([key, label]) => (
               <button
