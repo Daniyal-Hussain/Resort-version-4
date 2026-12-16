@@ -24,7 +24,7 @@ interface AdminAuthValue {
   user: StaffUser | null;
   ready: boolean;
   login: (email: string, password: string) => Promise<StaffUser>;
-  claimInitialAdmin: (name: string, email: string, password: string) => Promise<StaffUser>;
+  claimInitialAdmin: (name: string, email: string, password: string, setupKey?: string) => Promise<StaffUser>;
   logout: () => Promise<void>;
   can: (...roles: StaffRole[]) => boolean;
   refresh: () => Promise<void>;
@@ -75,10 +75,10 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   }, []);
 
-  const claimInitialAdmin = useCallback(async (name: string, email: string, password: string) => {
+  const claimInitialAdmin = useCallback(async (name: string, email: string, password: string, setupKey?: string) => {
     const res = await adminApi<{ ok: boolean; user: StaffUser }>('/auth/setup-admin', {
       method: 'POST',
-      body: { name, email, password },
+      body: { name, email, password, ...(setupKey ? { setupKey } : {}) },
     });
     setUser(res.user);
     return res.user;

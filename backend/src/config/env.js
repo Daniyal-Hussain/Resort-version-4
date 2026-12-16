@@ -108,6 +108,7 @@ export const env = {
   timezone: process.env.HOTEL_TIMEZONE || 'Asia/Karachi',
   adminEmail: String(process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
   adminPassword: String(process.env.ADMIN_PASSWORD || ''),
+  adminSetupKey: String(process.env.ADMIN_SETUP_KEY || '').trim(),
   siteUrl: (process.env.SITE_URL || process.env.APP_URL || allowedOrigins[0] || 'http://localhost:3000').trim().replace(/\/$/, ''),
   adminUrl: (
     process.env.ADMIN_URL ||

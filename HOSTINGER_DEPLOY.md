@@ -36,6 +36,8 @@ In **hPanel → Node.js Web App → Environment Variables**, configure your doma
 - `CORS_ORIGINS=https://yourdomain.com`
 - `COOKIE_SAME_SITE=lax`
 - `JWT_SECRET=<random-64-hex-chars>` *(Generate with `openssl rand -hex 32`. If left unset on first boot, the server generates and persists a secret automatically so first deploy won't fail.)*
+- `ADMIN_EMAIL=owner@yourdomain.com` *(Creates & locks your primary Super Admin account on startup; public admin registration is disabled in production.)*
+- `ADMIN_PASSWORD=<strong-password-min-8-chars>`
 
 ### Persistent Database & Uploads (Choose Option A or Option B)
 
@@ -85,5 +87,5 @@ You can configure SMTP **either** from the live Admin Panel UI **or** via Hostin
 ## 4. Post-Deploy Verification Checklist
 
 1. Visit `https://yourdomain.com/api/health` → confirm HTTP `200` with `"ok": true` and `"db": "connected"`.
-2. Visit `https://yourdomain.com/admin` → create the initial Super Admin account (if database is fresh).
+2. Visit `https://yourdomain.com/admin` → sign in with your configured `ADMIN_EMAIL` and `ADMIN_PASSWORD` (additional staff accounts can only be added inside **Admin → Staff & Roles**).
 3. Test **System & Backups → Send Test Email** and place a test room booking / food order to confirm live bell alerts + email notifications arrive immediately.

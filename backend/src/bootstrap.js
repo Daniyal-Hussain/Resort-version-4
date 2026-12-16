@@ -177,8 +177,27 @@ export async function bootstrapBackend() {
   }
   await Settings.current();
 
-  if (env.adminEmail && env.adminPassword && !(await User.count({ where: { email: env.adminEmail } }))) {
-    await User.create({ name: 'Kashif Hassan (Admin)', email: env.adminEmail, password: env.adminPassword, role: 'super_admin' });
+  if (env.adminEmail && env.adminPassword) {
+    const existingAdmin = await User.unscoped().findOne({ where: { email: env.adminEmail } });
+    if (!existingAdmin) {
+      await User.create({ name: 'Kashif Hassan (Admin)', email: env.adminEmail, password: env.adminPassword, role: 'super_admin', active: true });
+    } else {
+      let changed = false;
+      if (existingAdmin.role !== 'super_admin') {
+        existingAdmin.role = 'super_admin';
+        changed = true;
+      }
+      if (!existingAdmin.active) {
+        existingAdmin.active = true;
+        changed = true;
+      }
+      if (!(await existingAdmin.checkPassword(env.adminPassword))) {
+        existingAdmin.password = env.adminPassword;
+        existingAdmin.passwordChangedAt = new Date();
+        changed = true;
+      }
+      if (changed) await existingAdmin.save();
+    }
   }
 
   // Seed realistic initial reservations, published reviews, and blog post if empty

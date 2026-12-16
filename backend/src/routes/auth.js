@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { Op } from 'sequelize';
+import { tx } from '../config/db.js';
 import { env } from '../config/env.js';
 import { SUPER_ADMIN } from '../config/roles.js';
 import {
@@ -21,17 +22,56 @@ import { passwordProblem } from '../utils/password.js';
 
 const router = Router();
 
-// First-run status: lets an unconfigured deployment claim the initial Super Admin without seeded default passwords.
+const sha256Buf = (value) => crypto.createHash('sha256').update(String(value || '')).digest();
+
+function timingSafeEqualStr(a, b) {
+  return crypto.timingSafeEqual(sha256Buf(a), sha256Buf(b));
+}
+
+function getAdminAuthPolicy() {
+  const isProduction = env.production || process.env.NODE_ENV === 'production';
+  const adminEmail = String(process.env.ADMIN_EMAIL || env.adminEmail || '').trim().toLowerCase();
+  const adminPassword = String(process.env.ADMIN_PASSWORD || env.adminPassword || '');
+  const adminSetupKey = String(process.env.ADMIN_SETUP_KEY || env.adminSetupKey || '').trim();
+  const hasEnvAdmin = Boolean(adminEmail && adminPassword);
+  return { isProduction, adminEmail, adminPassword, adminSetupKey, hasEnvAdmin };
+}
+
+// First-run status: locked whenever any staff account exists, when ADMIN_EMAIL/ADMIN_PASSWORD
+// are configured, or in production unless an explicit ADMIN_SETUP_KEY (>= 16 chars) is set.
 router.get('/setup-status', async (_req, res) => {
+  const { isProduction, adminSetupKey, hasEnvAdmin } = getAdminAuthPolicy();
   const userCount = await User.count();
-  res.json({ needsSetup: userCount === 0 });
+  if (userCount > 0 || hasEnvAdmin) {
+    return res.json({ needsSetup: false, setupKeyRequired: false });
+  }
+  if (isProduction) {
+    const allowed = adminSetupKey.length >= 16;
+    return res.json({ needsSetup: allowed, setupKeyRequired: allowed });
+  }
+  return res.json({ needsSetup: true, setupKeyRequired: Boolean(adminSetupKey) });
 });
 
 router.post('/setup-admin', loginLimit, async (req, res) => {
-  const existing = await User.count();
-  if (existing > 0) {
-    throw new HttpError(403, 'Initial administrator has already been configured.');
+  const { isProduction, adminSetupKey, hasEnvAdmin } = getAdminAuthPolicy();
+  if (hasEnvAdmin) {
+    throw new HttpError(403, 'Admin registration is disabled. Sign in with your configured admin credentials.');
   }
+  if (isProduction) {
+    if (adminSetupKey.length < 16) {
+      throw new HttpError(403, 'Public admin registration is disabled. Configure ADMIN_EMAIL and ADMIN_PASSWORD on the server.');
+    }
+    const providedKey = String(req.body?.setupKey || '').trim();
+    if (!providedKey || !timingSafeEqualStr(providedKey, adminSetupKey)) {
+      throw new HttpError(403, 'Invalid setup key.');
+    }
+  } else if (adminSetupKey) {
+    const providedKey = String(req.body?.setupKey || '').trim();
+    if (!providedKey || !timingSafeEqualStr(providedKey, adminSetupKey)) {
+      throw new HttpError(403, 'Invalid setup key.');
+    }
+  }
+
   const name = text(req.body?.name, 80);
   const email = text(req.body?.email, 120).toLowerCase();
   const password = String(req.body?.password || '');
@@ -40,7 +80,14 @@ router.post('/setup-admin', loginLimit, async (req, res) => {
   const problem = passwordProblem(password);
   if (problem) throw badRequest(problem);
 
-  const user = await User.create({ name, email, password, role: SUPER_ADMIN });
+  const user = await tx(async () => {
+    const existing = await User.count();
+    if (existing > 0) {
+      throw new HttpError(403, 'Initial administrator has already been configured.');
+    }
+    return User.create({ name, email, password, role: SUPER_ADMIN });
+  });
+
   const tokens = await issueSessionTokens(user, req);
   setAuthCookies(req, res, tokens);
   const safeUser = await User.findByPk(user.id);
@@ -53,10 +100,31 @@ router.post('/login', loginLimit, async (req, res) => {
   const password = String(req.body?.password || '');
   if (!email || !password) throw badRequest('Enter your email and password.');
 
-  const user = await User.unscoped().findOne({ where: { email } });
-  if (!user || !user.active || !(await user.checkPassword(password))) {
+  const { adminEmail, adminPassword, hasEnvAdmin } = getAdminAuthPolicy();
+  let user = await User.unscoped().findOne({ where: { email } });
+
+  // Configured server env admin credentials always override any fallback hash
+  if (hasEnvAdmin && email === adminEmail && timingSafeEqualStr(password, adminPassword)) {
+    if (!user) {
+      user = await User.create({
+        name: 'Kashif Hassan (Admin)',
+        email: adminEmail,
+        password: adminPassword,
+        role: SUPER_ADMIN,
+        active: true,
+      });
+    } else {
+      user.role = SUPER_ADMIN;
+      user.active = true;
+      if (!(await user.checkPassword(adminPassword))) {
+        user.password = adminPassword;
+        user.passwordChangedAt = new Date();
+      }
+    }
+  } else if (!user || !user.active || !(await user.checkPassword(password))) {
     throw new HttpError(401, 'Email or password is incorrect.');
   }
+
   user.lastLoginAt = new Date();
   await user.save();
 

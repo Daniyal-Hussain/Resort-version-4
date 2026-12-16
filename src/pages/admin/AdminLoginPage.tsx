@@ -15,8 +15,11 @@ export function AdminLoginPage() {
   const { login, claimInitialAdmin } = useAdminAuth();
   const navigate = useNavigate();
 
-  const [needsSetup, setNeedsSetup] = useState(false);
+  const [setupAvailable, setSetupAvailable] = useState(false);
+  const [setupKeyRequired, setSetupKeyRequired] = useState(false);
+  const [setupMode, setSetupMode] = useState(false);
   const [setupName, setSetupName] = useState('');
+  const [setupKey, setSetupKey] = useState('');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,9 +31,15 @@ export function AdminLoginPage() {
   const [forgotSent, setForgotSent] = useState(false);
 
   useEffect(() => {
-    api<{ needsSetup: boolean }>('/auth/setup-status')
-      .then((res) => setNeedsSetup(Boolean(res?.needsSetup)))
-      .catch(() => setNeedsSetup(false));
+    api<{ needsSetup: boolean; setupKeyRequired?: boolean }>('/auth/setup-status')
+      .then((res) => {
+        setSetupAvailable(Boolean(res?.needsSetup));
+        setSetupKeyRequired(Boolean(res?.setupKeyRequired));
+      })
+      .catch(() => {
+        setSetupAvailable(false);
+        setSetupKeyRequired(false);
+      });
   }, []);
 
   async function handleLogin(e: React.FormEvent) {
@@ -54,7 +63,12 @@ export function AdminLoginPage() {
     setBusy(true);
     setError('');
     try {
-      const user = await claimInitialAdmin(setupName.trim(), email.trim(), password);
+      const user = await claimInitialAdmin(
+        setupName.trim(),
+        email.trim(),
+        password,
+        setupKeyRequired ? setupKey.trim() : undefined,
+      );
       toast.success(`Super Admin account created for ${user.name}`);
       navigate('/admin');
     } catch (err: any) {
@@ -97,23 +111,35 @@ export function AdminLoginPage() {
               <span className="text-xs font-semibold uppercase tracking-wider">Oasis Operations Desk</span>
             </div>
             <CardTitle className="font-display text-2xl sm:text-3xl font-semibold">
-              {needsSetup
-                ? 'Initialize Super Admin'
+              {setupMode && setupAvailable
+                ? 'One-Time Owner Setup'
                 : forgotMode
                   ? 'Reset Staff Password'
                   : 'Staff Sign In'}
             </CardTitle>
             <CardDescription>
-              {needsSetup
-                ? 'No staff accounts exist yet. Create the primary Super Admin account to lock setup.'
+              {setupMode && setupAvailable
+                ? 'Claim the primary Super Admin account once. Registration locks automatically after setup.'
                 : forgotMode
                   ? 'Enter your staff email to request a password reset token.'
-                  : 'Sign in with your assigned resort role credentials.'}
+                  : 'Authorized resort staff only. Sign in with your assigned credentials.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            {needsSetup ? (
+            {setupMode && setupAvailable ? (
               <form onSubmit={handleSetupAdmin} className="space-y-4">
+                {setupKeyRequired && (
+                  <div className="space-y-1.5">
+                    <Label>Server Setup Key</Label>
+                    <Input
+                      type="password"
+                      required
+                      value={setupKey}
+                      onChange={(e) => setSetupKey(e.target.value)}
+                      placeholder="Enter ADMIN_SETUP_KEY from server env"
+                    />
+                  </div>
+                )}
                 <div className="space-y-1.5">
                   <Label>Full Name</Label>
                   <Input
@@ -146,10 +172,23 @@ export function AdminLoginPage() {
                   />
                 </div>
                 {error && <Alert severity="error">{error}</Alert>}
-                <Button type="submit" variant="accent" className="w-full" disabled={busy}>
-                  <KeyRound className="h-4 w-4" />
-                  {busy ? 'Creating Account…' : 'Create Super Admin'}
-                </Button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSetupMode(false);
+                      setError('');
+                    }}
+                  >
+                    Back to Sign In
+                  </Button>
+                  <Button type="submit" variant="accent" disabled={busy}>
+                    <KeyRound className="h-4 w-4" />
+                    {busy ? 'Creating Account…' : 'Complete Owner Setup'}
+                  </Button>
+                </div>
               </form>
             ) : forgotMode ? (
               <form onSubmit={handleForgot} className="space-y-4">
@@ -207,14 +246,29 @@ export function AdminLoginPage() {
                   </Button>
                 </form>
 
-                <div className="text-center">
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center">
                   <button
                     type="button"
-                    onClick={() => setForgotMode(true)}
+                    onClick={() => {
+                      setForgotMode(true);
+                      setError('');
+                    }}
                     className="text-xs text-muted-foreground hover:text-foreground underline cursor-pointer"
                   >
                     Forgot your password?
                   </button>
+                  {setupAvailable && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSetupMode(true);
+                        setError('');
+                      }}
+                      className="text-xs text-muted-foreground hover:text-foreground underline cursor-pointer"
+                    >
+                      First-time owner setup
+                    </button>
+                  )}
                 </div>
               </>
             )}
